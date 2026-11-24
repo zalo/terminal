@@ -156,9 +156,9 @@ export default function KeyBar({ mods, onKey, onModifier, onAction, composeOpen,
         <Key label="alt" title="Alt (tap: next key, double-tap: lock)" haptics={haptics} mod={modState('alt')} pressed={mods.alt !== 'off'} onPress={() => onModifier('alt')} />
         {key('interrupt', '^C', 'Interrupt (Ctrl+C)', 'key-danger')}
         <Key label={<ClipboardPaste {...icon} />} title="Paste" className="key-quiet" haptics={haptics} onClick={() => onAction('paste')} />
-        {key('left', <ArrowLeft {...icon} />, 'Left')}
-        {key('down', <ArrowDown {...icon} />, 'Down')}
         {key('up', <ArrowUp {...icon} />, 'Up')}
+        {key('down', <ArrowDown {...icon} />, 'Down')}
+        {key('left', <ArrowLeft {...icon} />, 'Left')}
         {key('right', <ArrowRight {...icon} />, 'Right')}
         {key('enter', <CornerDownLeft {...icon} />, 'Enter')}
         {key('backtab', <span className="inline-flex items-center"><ArrowBigUp size={13} strokeWidth={2} /><ArrowRightToLine size={14} strokeWidth={2} /></span>, 'Shift+Tab')}
