@@ -21,7 +21,7 @@ interface CanvasSidebarProps {
 function band(s: RosterEntry): 0 | 1 | 2 {
   const st = s.meta?.status;
   if (st === 'waiting') return 0;
-  if (st === 'working') return 1;
+  if (st === 'working' || st === 'background') return 1;
   return 2;
 }
 
@@ -86,7 +86,7 @@ export default function CanvasSidebar({
                 >
                   <span
                     className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${st === 'working' ? 'animate-pulse' : ''}`}
-                    style={{ backgroundColor: st ? STATUS_COLORS[st] : '#565b7a' }}
+                    style={{ backgroundColor: st ? STATUS_COLORS[st] : '#6b645a' }}
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline gap-1.5">

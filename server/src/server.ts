@@ -202,7 +202,14 @@ registerProxyRoutes(app);
 // Public share grants (time-limited, per-port, default off). The management
 // routes live here on the owner-only app; the public listener is started
 // alongside the main one below.
-initShare({ reservedPorts: [Number(PORT)], publicOrigin: process.env.TERMINAL_SHARE_ORIGIN, contexts: contexts?.contexts ?? [] });
+// Ports the UI may neither share nor stop: our own, plus any listed in
+// RESERVED_PORTS (comma-separated) — e.g. another terminal server on this
+// machine when a second instance runs next to it.
+const RESERVED_PORTS = [
+  Number(PORT),
+  ...(process.env.RESERVED_PORTS || '').split(',').map((p) => Number(p.trim())).filter((p) => Number.isInteger(p) && p > 0),
+];
+initShare({ reservedPorts: RESERVED_PORTS, publicOrigin: process.env.TERMINAL_SHARE_ORIGIN, contexts: contexts?.contexts ?? [] });
 registerShareRoutes(app);
 registerVoiceRoutes(app, (req) => {
   const name = (req.query.context as string) || (req.body?.context as string) || '';
@@ -575,12 +582,13 @@ if (fs.existsSync(distPath)) {
 
 // Session management
 interface SessionMeta {
-  status?: 'working' | 'waiting' | 'finished' | 'idle';
+  status?: 'working' | 'background' | 'waiting' | 'finished' | 'idle';
   task?: string;
   cwd?: string;
   preview_url?: string;
   claude_session_id?: string;
   updated_at?: number;
+  background?: { type: string; description?: string }[];
 }
 
 interface Session {
@@ -607,6 +615,7 @@ function readSessionMeta(sessionName: string): SessionMeta | undefined {
       preview_url: parsed.preview_url,
       claude_session_id: parsed.claude_session_id,
       updated_at: parsed.updated_at,
+      background: Array.isArray(parsed.background) ? parsed.background : undefined,
     };
   } catch {
     return undefined;
@@ -1780,7 +1789,7 @@ chatWss.on('connection', (ws, req) => {
 // Local reverse proxy (/lp/<port>/... → 127.0.0.1:<port>) — must sit after
 // every real route/static handler and before the SPA fallback so its
 // Referer-based stray-path catch never shadows the app itself.
-app.use(localProxyMiddleware());
+app.use(localProxyMiddleware({ selfPort: Number(PORT) }));
 
 // SPA fallback - use middleware instead of wildcard route for Express 5 compatibility
 app.use((_req, res) => {

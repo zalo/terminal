@@ -1,7 +1,13 @@
-import { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import SessionList from './components/SessionList';
 import TerminalView from './components/TerminalView';
-import CanvasView from './components/canvas/CanvasView';
+import ToastHost from './components/ui/ToastHost';
+import { appPath, currentRoute } from './lib/base';
+import { store } from './lib/storage';
+
+// The canvas (and its voice agent) is a different, desktop-leaning home: keep
+// it out of the bundle a phone downloads to reach its sessions.
+const CanvasView = lazy(() => import('./components/canvas/CanvasView'));
 
 interface Selection {
   session: string;
@@ -13,11 +19,7 @@ type HomeView = 'list' | 'canvas';
 const HOME_VIEW_KEY = 'terminal:homeView';
 
 function savedHomeView(): HomeView {
-  try {
-    return localStorage.getItem(HOME_VIEW_KEY) === 'canvas' ? 'canvas' : 'list';
-  } catch {
-    return 'list';
-  }
+  return store.get(HOME_VIEW_KEY) === 'canvas' ? 'canvas' : 'list';
 }
 
 interface Route {
@@ -35,13 +37,13 @@ function readUrl(): Route {
     };
   }
   // /canvas is an explicit deep link; plain / uses the per-device preference.
-  const home = window.location.pathname === '/canvas' ? 'canvas' : savedHomeView();
+  const home = currentRoute() === 'canvas' ? 'canvas' : savedHomeView();
   return { selection: null, home };
 }
 
 function writeUrl(sel: Selection | null, home: HomeView) {
   if (!sel) {
-    window.history.pushState({}, '', home === 'canvas' ? '/canvas' : '/');
+    window.history.pushState({}, '', appPath(home === 'canvas' ? 'canvas' : ''));
     return;
   }
   const qs = new URLSearchParams();
@@ -65,7 +67,7 @@ function App() {
   };
 
   const handleSwitchView = (home: HomeView) => {
-    try { localStorage.setItem(HOME_VIEW_KEY, home); } catch { /* private mode */ }
+    store.set(HOME_VIEW_KEY, home);
     setRoute({ selection: null, home });
     writeUrl(null, home);
   };
@@ -76,19 +78,28 @@ function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  let view;
   if (route.selection) {
-    return (
+    view = (
       <TerminalView
+        key={`${route.selection.context ?? ''}:${route.selection.session}`}
         sessionName={route.selection.session}
         context={route.selection.context}
         onBack={handleBack}
       />
     );
-  }
-
-  if (route.home === 'canvas') {
-    return (
-      <CanvasView
+  } else if (route.home === 'canvas') {
+    view = (
+      <Suspense fallback={<div className="screen" />}>
+        <CanvasView
+          onSelectSession={handleSelectSession}
+          onSwitchView={handleSwitchView}
+        />
+      </Suspense>
+    );
+  } else {
+    view = (
+      <SessionList
         onSelectSession={handleSelectSession}
         onSwitchView={handleSwitchView}
       />
@@ -96,10 +107,10 @@ function App() {
   }
 
   return (
-    <SessionList
-      onSelectSession={handleSelectSession}
-      onSwitchView={handleSwitchView}
-    />
+    <>
+      {view}
+      <ToastHost />
+    </>
   );
 }
 

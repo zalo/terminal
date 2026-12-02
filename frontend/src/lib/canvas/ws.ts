@@ -2,7 +2,9 @@
 // ops, presence. Reconnects with backoff and resubscribes automatically.
 
 import { canvasStore } from './store';
+import { wsUrl } from '../base';
 import type { Op, ScreenFrame, VoicePresence } from './types';
+import { store } from '../storage';
 
 type ScreenListener = (frame: ScreenFrame) => void;
 export type CursorEvent = { id: string; x: number; y: number };
@@ -33,14 +35,13 @@ class CanvasSocket {
 
   private connect() {
     if (!this.wanted || this.ws) return;
-    const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    const ws = new WebSocket(`${proto}://${window.location.host}/ws/canvas`);
+    const ws = new WebSocket(wsUrl('/ws/canvas'));
     this.ws = ws;
 
     ws.onopen = () => {
       this.retryMs = 1000;
       canvasStore.set({ connected: true });
-      const name = localStorage.getItem('terminal:clientName');
+      const name = store.get('terminal:clientName');
       if (name) this.send({ type: 'hello', name });
       for (const key of this.subCounts.keys()) this.send({ type: 'sub', key });
     };
